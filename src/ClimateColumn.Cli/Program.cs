@@ -17,7 +17,22 @@ public static class Program
                 return 0;
             }
 
-            var options = BuildOptions(args);
+            bool spectral = args.ContainsKey("spectral");
+            if (args.ContainsKey("ch4-reference-ppb"))
+            {
+                throw new ArgumentException(
+                    "--ch4-reference-ppb cannot be set: the spectral calibration fixes methane's " +
+                    $"reference at {MethaneSweep.Concentrations[0]:F0} ppb.");
+            }
+            if (!spectral && args.ContainsKey("ch4-ppb"))
+            {
+                // The grey absorber has no methane in it, so without this the setting would be
+                // accepted and do nothing at all.
+                throw new ArgumentException(
+                    "methane exists only in the HITRAN spectral bands: add --spectral to use --ch4-ppb.");
+            }
+
+            var options = spectral ? BuildSpectralOptions(args) : BuildOptions(args);
             var result = ColumnModel.RunToEquilibrium(options);
 
             Console.WriteLine();
@@ -110,11 +125,15 @@ public static class Program
         if (ppm.Count < 2) throw new ArgumentException("--co2-scenario needs at least two concentrations.");
 
         Console.WriteLine("CO2 scenario");
-        Console.WriteLine($"  reference {baseline.Co2ReferenceConcentration:F0} ppm = tau {baseline.TotalOpticalDepth:F3}, " +
-                          $"CO2 share of the dry absorber {baseline.Co2AbsorberFraction:F2}, " +
-                          (baseline.HasWindow
-                              ? $"window {baseline.WindowShortWavelength * 1e6:F1}-{baseline.WindowLongWavelength * 1e6:F1} um"
-                              : "no window"));
+        if (baseline.HasBands)
+            Console.WriteLine($"  reference {baseline.Co2ReferenceConcentration:F0} ppm, {baseline.Bands.Count} HITRAN spectral bands " +
+                              "(CO2 scaled through each band's share; dry tau not defined)");
+        else
+            Console.WriteLine($"  reference {baseline.Co2ReferenceConcentration:F0} ppm = tau {baseline.TotalOpticalDepth:F3}, " +
+                              $"CO2 share of the dry absorber {baseline.Co2AbsorberFraction:F2}, " +
+                              (baseline.HasWindow
+                                  ? $"window {baseline.WindowShortWavelength * 1e6:F1}-{baseline.WindowLongWavelength * 1e6:F1} um"
+                                  : "no window"));
         Console.WriteLine();
         Console.WriteLine("   CO2 [ppm]   dry tau    T_s [K]   dT [K]   forcing [W/m2]   dT/dF [K/(W/m2)]");
 
@@ -151,9 +170,10 @@ public static class Program
                 first = r.SurfaceTemperature;
             }
 
+            string dryTau = o.HasBands ? "-" : o.EffectiveDryOpticalDepth.ToString("F3", CultureInfo.InvariantCulture);
             Console.WriteLine(string.Format(CultureInfo.InvariantCulture,
-                "  {0,10:F0} {1,9:F3} {2,10:F3} {3,8} {4,16} {5,18}",
-                c, o.EffectiveDryOpticalDepth, r.SurfaceTemperature, dt, forcingText, sensitivity));
+                "  {0,10:F0} {1,9} {2,10:F3} {3,8} {4,16} {5,18}",
+                c, dryTau, r.SurfaceTemperature, dt, forcingText, sensitivity));
 
             previous = r;
         }
@@ -242,8 +262,6 @@ public static class Program
             Diffusivity = GetDouble(args, "diffusivity", PhysicalConstants.KoenigsbergerDiffusivity),
             Co2Concentration = GetDouble(args, "co2-ppm", 285.0),
             Co2ReferenceConcentration = GetDouble(args, "co2-reference-ppm", 285.0),
-            MethaneConcentration = GetDouble(args, "ch4-ppb", 700.0),
-            MethaneReferenceConcentration = GetDouble(args, "ch4-reference-ppb", 700.0),
             Co2AbsorberFraction = GetDouble(args, "co2-fraction", 1.0),
             WindowShortWavelength = GetMicrons(args, "window-from-um", 0.0),
             WindowLongWavelength = GetMicrons(args, "window-to-um", 0.0),
@@ -304,6 +322,118 @@ public static class Program
     }
 
     /// <summary>
+    /// Options that describe the single grey absorber, or that the spectral calibration fixes.
+    /// In <c>--spectral</c> mode each is refused rather than ignored: the band set is a complete
+    /// description of the absorber, so a grey-model setting would have no effect and a silent
+    /// no-op is the failure the CLI is trying not to have.
+    /// </summary>
+    private static readonly (string Key, string Why)[] GreyOnlyOptions =
+    [
+        ("optical-depth", "the bands carry their own optical depths"),
+        ("optical-depth-scale", "the band solver does not apply it"),
+        ("sensitivity", "it works by --optical-depth-scale, which the bands do not use"),
+        ("co2-fraction", "each band records its own CO2 share from the line data"),
+        ("co2-reference-ppm", "the band calibration is fixed at its own reference"),
+        ("window-from-um", "the bands cover the spectrum themselves"),
+        ("window-to-um", "the bands cover the spectrum themselves"),
+        ("continuum-tau", "the bands carry their own continuum"),
+        ("continuum-foreign", "the bands carry their own continuum"),
+        ("k-distribution", "each band's k-distribution comes from the line data"),
+        ("k-width", "each band's k-distribution comes from the line data"),
+        ("k-points", "each band's k-distribution comes from the line data"),
+        ("wv-tau", "the water vapour is in the bands"),
+        ("pressure-broadening", "the band calibration assumes 0"),
+        ("diffusivity", "the band calibration assumes D = 2"),
+    ];
+
+    /// <summary>
+    /// Settings that mean the same thing in both modes. In <c>--spectral</c> mode each is
+    /// applied only when given on the command line; otherwise the spectral configuration's own
+    /// value stands, since that is what its calibration was done with (30 segments and ozone
+    /// heating at 0.3, for instance, where the grey CLI defaults are 80 and 0).
+    /// </summary>
+    private static readonly (string Key, Action<ModelOptions, ModelOptions> Copy)[] SharedOptions =
+    [
+        ("segments", (to, from) => to.SegmentCount = from.SegmentCount),
+        ("top-km", (to, from) => to.TopAltitude = from.TopAltitude),
+        ("solar", (to, from) => to.SolarConstant = from.SolarConstant),
+        ("albedo", (to, from) => to.Albedo = from.Albedo),
+        ("cloud-base-km", (to, from) => to.CloudBaseAltitude = from.CloudBaseAltitude),
+        ("cloud-top-km", (to, from) => to.CloudTopAltitude = from.CloudTopAltitude),
+        ("cloud-emissivity", (to, from) => to.CloudLongwaveEmissivity = from.CloudLongwaveEmissivity),
+        ("clear-sky-albedo", (to, from) => to.ClearSkyAlbedo = from.ClearSkyAlbedo),
+        ("cloud-albedo", (to, from) => to.CloudAlbedo = from.CloudAlbedo),
+        ("sw-atm-fraction", (to, from) => to.AtmosphericShortwaveFraction = from.AtmosphericShortwaveFraction),
+        ("surface-emissivity", (to, from) => to.SurfaceEmissivity = from.SurfaceEmissivity),
+        ("ozone-fraction", (to, from) => to.OzoneFraction = from.OzoneFraction),
+        ("ozone-altitude-km", (to, from) => to.OzoneLayerAltitude = from.OzoneLayerAltitude),
+        ("ozone-width-km", (to, from) => to.OzoneLayerWidth = from.OzoneLayerWidth),
+        ("wv-scale-height-km", (to, from) => to.WaterVapourScaleHeight = from.WaterVapourScaleHeight),
+        ("convection", (to, from) => to.Convection = from.Convection),
+        ("wind", (to, from) => to.WindSpeed = from.WindSpeed),
+        ("moisture", (to, from) => to.SurfaceMoistureAvailability = from.SurfaceMoistureAvailability),
+        ("humidity", (to, from) => to.NearSurfaceRelativeHumidity = from.NearSurfaceRelativeHumidity),
+        ("lapse-rate", (to, from) => to.CriticalLapseRate = from.CriticalLapseRate),
+        ("surface-heat-capacity", (to, from) => to.SurfaceHeatCapacity = from.SurfaceHeatCapacity),
+        ("max-steps", (to, from) => to.MaxSteps = from.MaxSteps),
+        ("isothermal", (to, from) => to.InitialiseFromStandardAtmosphere = from.InitialiseFromStandardAtmosphere),
+        ("spherical", (to, from) => to.SphericalGeometry = from.SphericalGeometry),
+        ("variable-gravity", (to, from) => to.VariableGravity = from.VariableGravity),
+        ("toa-interception", (to, from) => to.TopOfAtmosphereInterception = from.TopOfAtmosphereInterception),
+        ("planet-radius-km", (to, from) => to.PlanetRadius = from.PlanetRadius),
+    ];
+
+    /// <summary>
+    /// The HITRAN spectral-band configuration (<see cref="Co2Sweep.SpectralConfiguration"/>):
+    /// 16 bands derived from six molecules' line lists, calibrated to the same 286.8 K base state
+    /// as the grey default. This is the only configuration in which methane exists, so it is what
+    /// makes <c>--ch4-ppb</c> do anything.
+    /// </summary>
+    /// <remarks>
+    /// Methane is re-derived into the bands at the requested amount rather than dialled through
+    /// each band's recorded share, because that is the mode its calibration
+    /// (<see cref="Co2Sweep.CalibratedMethaneShare"/>) was solved in, and the one that gives the
+    /// observed sqrt(M) forcing law. CO2 is dialled through the band shares, as the CO2 sweeps do.
+    /// </remarks>
+    private static ModelOptions BuildSpectralOptions(Dictionary<string, string> args)
+    {
+        foreach (var (key, why) in GreyOnlyOptions)
+        {
+            if (args.ContainsKey(key))
+                throw new ArgumentException($"--{key} cannot be used with --spectral: {why}.");
+        }
+
+        // Parsed through the grey builder so every number is validated the same way in both modes.
+        var parsed = BuildOptions(args);
+
+        double methaneReference = MethaneSweep.Concentrations[0];
+        double methanePpb = GetDouble(args, "ch4-ppb", methaneReference);
+        if (methanePpb < 0) throw new ArgumentException("--ch4-ppb must be >= 0.");
+
+        var configure = Co2Sweep.SpectralConfiguration(
+            cloudFraction: parsed.CloudFraction,
+            methaneRatio: methanePpb / methaneReference)
+            ?? throw new ArgumentException(
+                "--spectral needs the HITRAN line lists in the repository's data folder, and " +
+                "they were not found. They are looked for by walking up from the program to " +
+                "ClimateColumn.sln; run scripts/fetch-hitran.ps1 if the files are missing.");
+
+        var o = configure(parsed.Co2Concentration);
+
+        // Reported, not applied: the methane is already in the derived bands, whose methane share
+        // is cleared whenever the amount differs from the reference, so this ratio scales nothing.
+        o.MethaneConcentration = methanePpb;
+        o.MethaneReferenceConcentration = methaneReference;
+
+        foreach (var (key, copy) in SharedOptions)
+        {
+            if (args.ContainsKey(key)) copy(o, parsed);
+        }
+
+        return o;
+    }
+
+    /// <summary>
     /// Reads a wavelength given in microns and returns metres. Rejects the old
     /// <c>--window</c> spelling explicitly, since silently reinterpreting a fraction as a
     /// wavelength would produce a plausible-looking wrong answer.
@@ -330,75 +460,7 @@ public static class Program
         return value;
     }
 
-    private static void PrintHelp()
-    {
-        Console.WriteLine("""
-        climatecolumn - 1-D radiative-convective model of a vertical atmospheric column
-
-        The column is divided into segments. Longwave emission from each segment follows the
-        Koenigsberger equation dq = 4 eps' sigma T^4 dV; the surface radiates by
-        Stefan-Boltzmann. The model marches to equilibrium and prints the flux profile.
-
-        Usage: climatecolumn [options]
-
-          --segments N               number of segments                     (80)
-          --top-km X                 altitude of the column top, km         (50)
-          --solar X                  solar constant, W/m2                   (1361)
-          --albedo X                 all-sky planetary albedo               (0.30)
-          --cloud-fraction X         sky covered by cloud; 0 disables it    (0)
-          --cloud-base-km X          cloud base altitude, km                (1.0)
-          --cloud-top-km X           cloud top altitude, km                 (4.5)
-          --cloud-emissivity X       longwave emissivity of the deck        (0.90)
-          --clear-sky-albedo X       albedo of the cloud-free sky           (0.155)
-          --cloud-albedo X           albedo of the cloudy sky               (0.361)
-          --sw-atm-fraction X        share of absorbed solar taken by air   (0.22)
-          --surface-emissivity X     surface longwave emissivity            (0.98)
-          --optical-depth X          column hemispheric optical depth       (1.8)
-          --optical-depth-scale X    multiplier on the above                (1.0)
-          --diffusivity X            two-stream factor D; 2 = Koenigsberger (2.0)
-          --co2-ppm X                CO2 concentration                      (285)
-          --co2-reference-ppm X      ppm at which --optical-depth applies   (285)
-          --ch4-ppb X                methane concentration, ppb             (700)
-          --ch4-reference-ppb X      ppb at which the band share applies    (700)
-          --co2-fraction X           CO2 share of dry absorber at ref ppm   (1.0)
-          --co2-scenario A,B,C       equilibrium at each ppm, with forcings
-          --window-from-um X         transparent window, short edge, um     (none)
-          --window-to-um X           transparent window, long edge, um      (none)
-          --continuum-tau X          water-vapour continuum in the window   (0)
-          --continuum-foreign X      foreign share of the continuum         (0.5)
-          --k-distribution SHAPE     grey | lognormal | exponential         (grey)
-          --k-width X                spread of k within the band; 0 = grey  (0)
-          --k-points N               g-points across the band               (16)
-          --pressure-broadening N    dry absorber ~ rho (p/p0)^N            (0)
-          --ozone-fraction X         share of atm. solar into ozone layer   (0)
-          --ozone-altitude-km X      Chapman layer peak altitude            (25)
-          --ozone-width-km X         Chapman layer scale height             (5)
-          --wv-tau X                 water vapour tau at 288.15 K; CC feedback (0)
-          --wv-scale-height-km X     water vapour scale height              (2)
-          --convection MODE          none | surface | full                  (full)
-          --wind X                   surface wind speed, m/s, for h_c       (3.0)
-          --moisture X               surface moisture availability, 0-1;    (0)
-                                     0 disables evaporation, 1 is open water
-          --humidity X               near-surface relative humidity, 0-1    (0.8)
-          --lapse-rate X             critical lapse rate, K/km              (6.5)
-          --surface-heat-capacity X  J/m2/K                                 (4.18e7)
-          --max-steps N              iteration cap                          (500000)
-          --spherical                spherical shells, not plane-parallel   (off)
-          --variable-gravity         g falls as 1/r^2; geopotential grid    (off)
-          --toa-interception         intercept sunlight on the TOA disc     (off)
-          --planet-radius-km X       radius for the two above               (6371)
-          --isothermal               start isothermal instead of US Std Atm
-          --csv PATH                 write the profile to a CSV file
-          --sensitivity F            also run with optical depth x F and report dT/dF
-          --compare-convection       run all three convection modes side by side
-          --grid-convergence         refine the grid 4x and report the convergence order
-          --help                     this message
-
-        The flux recurrence is exact across a constant-temperature segment, so resolution
-        buys profile detail rather than accuracy. --grid-convergence confirms this for a
-        given configuration; it matters most at large optical depth.
-        """);
-    }
+    private static void PrintHelp() => Console.Write(HelpText.Full + Environment.NewLine);
 }
 
 internal static class ArgumentParser
