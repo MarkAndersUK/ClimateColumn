@@ -1,0 +1,5 @@
+# Written by render.ps1 and build.js on every run. The model CSVs are already ignored
+# repository-wide.
+run-output.txt
+ir-absorption-bands.svg
+0*.html
