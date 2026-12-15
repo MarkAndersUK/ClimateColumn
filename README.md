@@ -1187,6 +1187,10 @@ that drawing path verifiable and gives documentation shots a way to include it.
 
 ## Usage
 
+The [user guide](docs/user-guide.md) covers both programs in detail: building standalone
+executables, reading the output, spectral mode and methane, the CSV format, the charts app and
+its controls, recipes, and troubleshooting. The options in brief:
+
 ```
 --segments N               number of segments                     (80)
 --top-km X                 altitude of the column top, km         (50)
