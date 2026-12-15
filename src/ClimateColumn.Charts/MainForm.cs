@@ -27,7 +27,7 @@ public sealed class MainForm : Form
     private readonly MethaneView _methane = new() { Dock = DockStyle.Fill };
     private readonly AbsorptionView _absorption = new() { Dock = DockStyle.Fill };
     private readonly ToolStripDropDownButton _chartMenu = new();
-    private readonly TabControl _charts = new() { Dock = DockStyle.Fill };
+    private readonly ThemedTabControl _charts = new() { Dock = DockStyle.Fill };
     private readonly ProfileView _profile = new() { Dock = DockStyle.Fill };
     private readonly DataGridView _grid = new();
     private readonly ToolStrip _toolbar = new();
@@ -46,7 +46,9 @@ public sealed class MainForm : Form
     private readonly SplitContainer _figures = new();
 
     private Co2Sweep[] _sweeps = Array.Empty<Co2Sweep>();
-    private bool _dark;
+    // The window opens dark. The toolbar button switches to light; exports from the command line
+    // still need --dark, so a scripted PNG does not change with this default.
+    private bool _dark = true;
     private bool _clouds;
 
     /// <summary>The chart is filling the window, with the profile and the grid put away.</summary>
@@ -213,7 +215,7 @@ public sealed class MainForm : Form
         _expandButton.ToolTipText = "Give the chart the whole window (double-click a chart too)";
         _expandButton.Click += (_, _) => ToggleExpand();
 
-        _themeButton.Text = "Dark";
+        _themeButton.Text = _dark ? "Light" : "Dark";
         _themeButton.Click += (_, _) =>
         {
             _dark = !_dark;
@@ -789,6 +791,14 @@ public sealed class MainForm : Form
             at.Altitude / 1000.0, at.Pressure / 100.0) + string.Join("   ·   ", parts);
     }
 
+    // The constructor applies the theme before the window exists, so the title bar - which
+    // needs a window handle - is set again once there is one.
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        TitleBar.SetDark(this, _dark);
+    }
+
     private void ApplyTheme()
     {
         var theme = _dark ? ChartTheme.Dark : ChartTheme.Light;
@@ -799,14 +809,14 @@ public sealed class MainForm : Form
         _absorption.Theme = theme;
         _absorption.Invalidate();
         _profile.Theme = theme;
-        _charts.BackColor = theme.Plane;
-        _charts.ForeColor = theme.Ink;
+        _charts.Theme = theme;
         _scenario.Invalidate();
         _chart.Invalidate();
         _profile.Invalidate();
 
         BackColor = theme.Plane;
         ForeColor = theme.Ink;
+        TitleBar.SetDark(this, _dark);
 
         _grid.BackgroundColor = theme.Surface;
         _grid.ForeColor = theme.Ink;
@@ -831,11 +841,16 @@ public sealed class MainForm : Form
         _status.BackColor = theme.Plane;
         _statusLabel.ForeColor = theme.InkSecondary;
 
-        // The combo box is a hosted Win32 control, not a rendered ToolStrip item, so the
-        // renderer never touches it and it needs its colours set directly.
-        _concentration.BackColor = theme.Surface;
-        _concentration.ForeColor = theme.Ink;
-        _concentration.FlatStyle = FlatStyle.Flat;
+        // The combo boxes are hosted Win32 controls, not rendered ToolStrip items, so the
+        // renderer never touches them and they need their colours set directly. Both of them:
+        // the loop below gives every item the theme's ink, so a combo left out here keeps its
+        // system-white background and its text vanishes in dark mode.
+        foreach (var combo in new[] { _concentration, _cutoff })
+        {
+            combo.BackColor = theme.Surface;
+            combo.ForeColor = theme.Ink;
+            combo.FlatStyle = FlatStyle.Flat;
+        }
 
         foreach (var item in _toolbar.Items.OfType<ToolStripItem>())
         {
