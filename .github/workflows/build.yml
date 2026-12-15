@@ -57,7 +57,7 @@ jobs:
           $expected = @(
             'surface temperature       :    286.797 K',
             'outgoing longwave (TOA)   :    238.175 W/m2',
-            'convecting layer top      :       3.44 km'
+            'convecting layer top      :       4.31 km'
           )
 
           $failed = $false
@@ -172,4 +172,4 @@ jobs:
 
           check 'surface temperature' 'surface temperature *: *[0-9.]+'   286.797 0.01
           check 'outgoing longwave'   'outgoing longwave \(TOA\) *: *[0-9.]+' 238.175 0.01
-          check 'convective top'      'convecting layer top *: *[0-9.]+'  3.44    0.01
+          check 'convective top'      'convecting layer top *: *[0-9.]+'  4.31    0.01

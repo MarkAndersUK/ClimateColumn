@@ -135,7 +135,7 @@ What happens when it is on:
 
 | `--moisture` | LE (W m⁻²) | H (W m⁻²) | Bowen | $T_s$ (K) | convecting top |
 |---:|---:|---:|---:|---:|---:|
-| 0 (default) | 0 | 35.85 | — | 286.797 | 3.44 km |
+| 0 (default) | 0 | 35.85 | — | 286.797 | 4.31 km |
 | 0.2 | 21.32 | 18.12 | 0.85 | 286.339 | 4.06 km |
 | 0.35 | 32.80 | 8.64 | 0.26 | 286.078 | 4.06 km |
 | 0.7 | 51.17 | −6.53 | −0.13 | 285.660 | 4.06 km |
@@ -792,7 +792,7 @@ Two jobs, because the repository makes two promises worth checking separately.
 
 **`build and test`** runs on `windows-latest`, because `ClimateColumn.Charts` targets
 `net8.0-windows`. It restores, builds, runs both suites, then re-checks the documented
-equilibrium through the CLI — 286.797 K, 238.175 W m⁻², convecting to 3.44 km. Those three
+equilibrium through the CLI — 286.797 K, 238.175 W m⁻², convecting to 4.31 km. Those three
 numbers are quoted throughout this README and nothing inside the suite pins all of them together
 from the outside.
 
@@ -833,7 +833,7 @@ emission temperature      :    254.578 K
 surface temperature       :    286.797 K   (13.65 C)
 near-surface air          :    284.816 K
 greenhouse warming        :     32.218 K
-convecting layer top      :       3.44 km
+convecting layer top      :       4.31 km
 outgoing longwave (TOA)   :    238.175 W/m2   (= absorbed solar, to 1e-6)
 surface emission          :    375.953 W/m2
 surface downward longwave :    230.638 W/m2
