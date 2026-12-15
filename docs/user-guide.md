@@ -451,6 +451,10 @@ or `dotnet run --project src/ClimateColumn.Charts -c Release`. The window opens 
 The figures fill in once the model has run at every concentration, which takes a minute or two.
 Until then, the status bar at the bottom says what it's computing.
 
+Press **F1** in the window at any time to open this guide. It's built into the app and opens as
+a formatted page in your web browser, in the app's current theme, so it works offline and
+wherever the exe is copied.
+
 ### 9.2 The window
 
 - **The toolbar** runs along the top; see 9.3.
@@ -479,6 +483,7 @@ Until then, the status bar at the bottom says what it's computing.
 | **Expand** | Give the chart the whole window, hiding the profile and the grid. Click again, double-click a chart, or press **Esc** to restore them. |
 | **Hide values / Show values** | Hide or show the values grid. |
 | **Light / Dark** | Switch theme. The window opens dark. Saved PNGs use whichever theme is showing; `--png` exports are light unless given `--dark`. |
+| **Help ▾** | **User guide** opens this guide (also **F1**, from anywhere in the window). **About ClimateColumn…** shows the version, the licence, the HITRAN credit, and whether the HITRAN data was found. |
 
 ### 9.4 The charts
 
