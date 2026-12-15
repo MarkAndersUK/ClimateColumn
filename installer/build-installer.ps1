@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
   Builds artifacts\installer\ClimateColumn-<version>-setup.exe: both programs compiled to machine
-  code, in an Inno Setup installer that downloads the HITRAN data during setup.
+  code and the HITRAN line lists, in an Inno Setup installer.
 
 .DESCRIPTION
   1. Publishes the CLI with Native AOT - one native exe, no .NET needed.
@@ -10,7 +10,8 @@
      this is its nearest equivalent: code precompiled to machine code, runtime bundled.
   3. Runs a smoke test on the CLI - the documented default equilibrium, the same numbers CI
      checks - so a broken native build cannot be packaged.
-  4. Compiles installer\ClimateColumn.iss with Inno Setup.
+  4. Compiles installer\ClimateColumn.iss with Inno Setup, bundling the six HITRAN line lists
+     from data\ (fetch them first with scripts\fetch-hitran.ps1 -Molecule all).
 
   Needs Inno Setup 6 (winget install JRSoftware.InnoSetup) and, for Native AOT on Windows, the
   Visual Studio C++ build tools. The Visual Studio Installer folder is put on PATH here, because
@@ -35,7 +36,18 @@ $iscc = @(
 ) | Where-Object { Test-Path $_ } | Select-Object -First 1
 if (-not $iscc) { throw 'Inno Setup 6 not found - install it with: winget install JRSoftware.InnoSetup' }
 
-$vsInstaller = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer"
+# The installer bundles the six line lists the programs read; without them it would install
+# programs with nothing to chart. Checked first, so a missing file fails in seconds, not after
+# both publishes.
+$lineLists = 'hitran-co2-15um.csv', 'hitran-h2o-rot.csv', 'hitran-h2o-bend.csv',
+             'hitran-o3-9.6um.csv', 'hitran-ch4-7.7um.csv', 'hitran-n2o-7.8um.csv'
+$missing = $lineLists | Where-Object { -not (Test-Path (Join-Path $root "data\$_")) }
+if ($missing) {
+    throw "HITRAN line lists missing from data\: $($missing -join ', '). " +
+          'Fetch them with: .\scripts\fetch-hitran.ps1 -Molecule all'
+}
+
+$vsInstaller ="${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer"
 if (Test-Path $vsInstaller) { $env:PATH = "$vsInstaller;$env:PATH" }
 
 if (Test-Path $publish) { Remove-Item $publish -Recurse -Force }
