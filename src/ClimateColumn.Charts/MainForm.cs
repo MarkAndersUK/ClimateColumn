@@ -147,10 +147,12 @@ public sealed class MainForm : Form
         ApplyTheme();
 
         // Escape restores, which is what a reader expects from anything that filled the window.
+        // F1 opens the user guide, which is what it does everywhere else on Windows.
         KeyPreview = true;
         KeyDown += (_, e) =>
         {
             if (e.KeyCode == Keys.Escape && _expanded) { ToggleExpand(); e.Handled = true; }
+            else if (e.KeyCode == Keys.F1) { _statusLabel.Text = HelpPage.Open(_dark); e.Handled = true; }
         };
 
         Shown += (_, _) => { LayoutPanels(); SyncChartMenu(); };
@@ -339,6 +341,25 @@ public sealed class MainForm : Form
         toolbar.Items.Add(_expandButton);
         toolbar.Items.Add(_gridButton);
         toolbar.Items.Add(_themeButton);
+
+        // Help sits at the far right, where Windows puts it. The guide is also on F1.
+        var help = new ToolStripDropDownButton("Help")
+        {
+            DisplayStyle = ToolStripItemDisplayStyle.Text,
+            Alignment = ToolStripItemAlignment.Right,
+        };
+        var guide = new ToolStripMenuItem("User guide") { ShortcutKeyDisplayString = "F1" };
+        guide.Click += (_, _) => _statusLabel.Text = HelpPage.Open(_dark);
+        var about = new ToolStripMenuItem("About ClimateColumn…");
+        about.Click += (_, _) =>
+        {
+            using var dialog = new AboutForm(_dark ? ChartTheme.Dark : ChartTheme.Light, _dark);
+            dialog.ShowDialog(this);
+        };
+        help.DropDownItems.Add(guide);
+        help.DropDownItems.Add(new ToolStripSeparator());
+        help.DropDownItems.Add(about);
+        toolbar.Items.Add(help);
         return toolbar;
     }
 

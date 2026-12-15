@@ -18,6 +18,11 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
 
+  <!-- The user guide, built in so F1 works wherever the exe is copied. See HelpPage. -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\docs\user-guide.md" LogicalName="user-guide.md" Link="user-guide.md" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\ClimateColumn.Core\ClimateColumn.Core.csproj" />
   </ItemGroup>
