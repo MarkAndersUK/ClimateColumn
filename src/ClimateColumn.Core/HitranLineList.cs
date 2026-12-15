@@ -126,22 +126,41 @@ public static class HitranLineList
     public const string NitrousOxideSevenEightMicron = "hitran-n2o-7.8um.csv";
 
     /// <summary>
-    /// Locates a downloaded list under <c>data/</c> beside the solution. Returns null when it
-    /// has not been fetched, which is what lets callers skip rather than fail.
+    /// Locates a downloaded list for the running program. Returns null when it has not been
+    /// fetched, which is what lets callers skip rather than fail. See <see cref="Locate"/>.
     /// </summary>
-    public static string? DefaultPath(string fileName = Co2FifteenMicron)
+    public static string? DefaultPath(string fileName = Co2FifteenMicron) =>
+        Locate(fileName, AppContext.BaseDirectory);
+
+    /// <summary>
+    /// Finds <paramref name="fileName"/> for a program running from <paramref name="programDirectory"/>:
+    /// first under <c>data/</c> beside the solution, for anything built or run inside the
+    /// repository; then under <c>data/</c> beside the program itself, which is where the
+    /// installer puts the lists it downloads. Null when neither has it.
+    /// </summary>
+    /// <remarks>
+    /// The repository is checked first so that a build inside it - and every test - keeps using
+    /// the repository's data exactly as before, even if a stray data folder sits beside the
+    /// binaries. The second place exists because an installed program is nowhere near a
+    /// solution file, and without it the installed charts app had nothing to draw.
+    /// </remarks>
+    public static string? Locate(string fileName, string programDirectory)
     {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        var directory = new DirectoryInfo(programDirectory);
         while (directory is not null &&
                !File.Exists(Path.Combine(directory.FullName, "ClimateColumn.sln")))
         {
             directory = directory.Parent;
         }
 
-        if (directory is null) return null;
+        if (directory is not null)
+        {
+            string inRepository = Path.Combine(directory.FullName, "data", fileName);
+            if (File.Exists(inRepository)) return inRepository;
+        }
 
-        string path = Path.Combine(directory.FullName, "data", fileName);
-        return File.Exists(path) ? path : null;
+        string besideProgram = Path.Combine(programDirectory, "data", fileName);
+        return File.Exists(besideProgram) ? besideProgram : null;
     }
 
     private static double Parse(string field, string path, int lineNumber, string name)
