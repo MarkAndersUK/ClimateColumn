@@ -414,9 +414,9 @@ public static class Program
             cloudFraction: parsed.CloudFraction,
             methaneRatio: methanePpb / methaneReference)
             ?? throw new ArgumentException(
-                "--spectral needs the HITRAN line lists in the repository's data folder, and " +
-                "they were not found. They are looked for by walking up from the program to " +
-                "ClimateColumn.sln; run scripts/fetch-hitran.ps1 if the files are missing.");
+                "--spectral needs the HITRAN line lists, and they were not found. They are looked " +
+                "for in data\\ beside ClimateColumn.sln, then in data\\ beside this program. " +
+                "Use Download HITRAN data in the Start menu, or run scripts/fetch-hitran.ps1 -Molecule all.");
 
         var o = configure(parsed.Co2Concentration);
 

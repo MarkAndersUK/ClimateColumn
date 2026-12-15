@@ -71,8 +71,8 @@ public static class Program
                 if (sweeps.Length == 0)
                 {
                     Console.Error.WriteLine(
-                        "error: no HITRAN data, so there is nothing to chart. Run " +
-                        "scripts/fetch-hitran.ps1 -Molecule all.");
+                        "error: no HITRAN data, so there is nothing to chart. Use Download HITRAN " +
+                        "data in the Start menu, or run scripts/fetch-hitran.ps1 -Molecule all.");
                     return 1;
                 }
 

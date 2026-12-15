@@ -104,11 +104,12 @@ gives one exe of about 76 MB:
 dotnet publish src/ClimateColumn.Charts -c Release -r win-x64 --self-contained -p:PublishReadyToRun=true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o artifacts/charts-native
 ```
 
-> **Keep the charts exe inside the repository folder.** It finds the HITRAN data by walking up
-> from its own location to `ClimateColumn.sln`. A copy elsewhere opens, but has nothing to
-> chart. The same applies to `climatecolumn --spectral`. The grey model has no such
-> restriction: the CLI exe can go anywhere. `artifacts/` is ignored by git, so it's a safe place
-> to keep a published exe.
+> **The charts exe needs to find the HITRAN data.** It looks first in `data\` beside
+> `ClimateColumn.sln`, walking up from its own folder, and then in a `data\` folder beside
+> itself. So keep a published exe inside the repository, for example in `artifacts\` (which git
+> ignores), or give it its own `data\` folder. The installer in 2.5 does the latter. The same
+> applies to `climatecolumn --spectral`. The grey model needs no data: the CLI exe can go
+> anywhere.
 
 ### 2.4 HITRAN data
 
@@ -125,6 +126,45 @@ use them, cite HITRAN: Gordon et al., *JQSRT* **277**, 107949 (2022).
 
 Without the data, the grey model and most of the tests still work. `--spectral` stops with an
 error, and the charts app shows "No HITRAN data".
+
+### 2.5 The installer
+
+`installer\build-installer.ps1` builds a Windows setup program,
+`artifacts\installer\ClimateColumn-<version>-setup.exe`, with both programs compiled to machine
+code. Neither needs .NET installed. It needs Inno Setup 6 (`winget install JRSoftware.InnoSetup`)
+and, for the Native AOT step, the Visual Studio C++ build tools.
+
+```powershell
+.\installer\build-installer.ps1 -Version 1.0.0
+```
+
+The script publishes both programs and checks that the native CLI reproduces the documented
+equilibrium before it packages anything.
+
+**What setup does:**
+
+- Installs for the current user by default, with no administrator prompt, into
+  `%LOCALAPPDATA%\Programs\ClimateColumn`. Its first page offers an all-users install instead.
+- Installs `climatecolumn.exe` (Native AOT) and `climatecolumn-charts.exe` (self-contained
+  ReadyToRun).
+- **Downloads the HITRAN line data** from hitran.org into `data\` beside the programs, about
+  5 MB. The installer bundles none of it, because it's third-party data with its own terms.
+  This is a ticked option. If there's no internet, or hitran.org's daily limit is reached,
+  setup still finishes, and the **Download HITRAN data** shortcut tries again later.
+- Adds Start menu shortcuts: **ClimateColumn Charts**, **ClimateColumn command line** (a
+  terminal in the install folder, showing `--help`), **Download HITRAN data**, and the
+  uninstaller.
+- Optionally adds the install folder to PATH, so `climatecolumn` runs from any terminal, and a
+  desktop shortcut.
+
+**Uninstalling**, from Settings ▸ Apps or the Start menu, removes the programs, the downloaded
+data, the shortcuts and the PATH entry.
+
+For a scripted install, setup takes Inno Setup's usual switches, for example:
+
+```powershell
+.\ClimateColumn-1.0.0-setup.exe /VERYSILENT /CURRENTUSER /TASKS="hitran,addtopath"
+```
 
 ---
 
@@ -446,7 +486,8 @@ committed by accident.
 
 ### 9.1 Opening it
 
-Run `climatecolumn-charts.exe` from inside the repository folder (see [2.3](#23-standalone-programs)),
+Installed with setup, open **ClimateColumn Charts** from the Start menu. Otherwise run
+`climatecolumn-charts.exe` from inside the repository folder (see [2.3](#23-standalone-programs)),
 or `dotnet run --project src/ClimateColumn.Charts -c Release`. The window opens straight away.
 The figures fill in once the model has run at every concentration, which takes a minute or two.
 Until then, the status bar at the bottom says what it's computing.
@@ -603,7 +644,7 @@ climatecolumn --segments 160 --grid-convergence
 | `methane exists only in the HITRAN spectral bands: add --spectral to use --ch4-ppb.` | The grey model has no methane. Add `--spectral`. |
 | `--ch4-reference-ppb cannot be set` | The spectral calibration fixes methane's reference at 700 ppb. Leave the option out. |
 | An option is refused in spectral mode. | It describes the grey absorber; see section 6. Leave it out, or drop `--spectral`. |
-| HITRAN line lists not found, or "No HITRAN data". | Run `pwsh scripts/fetch-hitran.ps1 -Molecule all`. If the data is there, the program is running from outside the repository folder: move it inside, for example to `artifacts/`. |
+| HITRAN line lists not found, or "No HITRAN data". | Installed with setup: use **Download HITRAN data** in the Start menu. From the repository: run `pwsh scripts/fetch-hitran.ps1 -Molecule all`. If the data is there but still not found, the program is outside the repository with no `data\` folder beside it; see [2.3](#23-standalone-programs). |
 | Clouds made the planet about 10 K too warm. | The default absorber already stands in for clouds. Add `--optical-depth 1.1329`; see [Clouds](#clouds). |
 | A CO₂ doubling gives about 54 W/m². | The grey absorber is all CO₂ by default. Calibrate with `--co2-fraction`, for example 0.06. |
 | Exit code 2, `converged : False`. | The run hit `--max-steps`. Raise it, or lower `--surface-heat-capacity` so the column settles in fewer steps. |

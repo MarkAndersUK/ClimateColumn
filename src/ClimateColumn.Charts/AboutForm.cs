@@ -63,7 +63,7 @@ public sealed class AboutForm : Form
 
         string hitran = HitranLineList.DefaultPath() is { } path
             ? "HITRAN line data found in " + Path.GetDirectoryName(path)
-            : "HITRAN line data not found - run scripts/fetch-hitran.ps1 -Molecule all";
+            : "HITRAN line data not found - use Download HITRAN data in the Start menu, or run scripts/fetch-hitran.ps1 -Molecule all";
 
         layout.Controls.Add(Line("ClimateColumn", theme.Ink, 1.6f, FontStyle.Bold, 2));
         layout.Controls.Add(Line("Charts, version " + version, theme.InkSecondary, 1f, FontStyle.Regular, 12));

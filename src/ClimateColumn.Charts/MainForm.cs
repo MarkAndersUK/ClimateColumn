@@ -445,7 +445,7 @@ public sealed class MainForm : Form
 
         if (sweeps.Length == 0)
         {
-            _statusLabel.Text = "No HITRAN data — run scripts/fetch-hitran.ps1 -Molecule all.";
+            _statusLabel.Text = "No HITRAN data — use Download HITRAN data in the Start menu, or run scripts/fetch-hitran.ps1 -Molecule all.";
             return;
         }
 
@@ -485,7 +485,7 @@ public sealed class MainForm : Form
         }
 
         _scenario.SetPoints(points,
-            "No HITRAN data — run scripts/fetch-hitran.ps1 -Molecule all.");
+            "No HITRAN data — use Download HITRAN data in the Start menu, or run scripts/fetch-hitran.ps1 -Molecule all.");
         _saveChartButton.Enabled = _sweeps.Length > 0 || points.Count > 0;
         _statusLabel.Text = points.Count > 0 ? ScenarioSummary(points) : Summary();
     }
@@ -556,7 +556,7 @@ public sealed class MainForm : Form
             _cloudButton.Enabled = true;
         }
 
-        _methane.SetSweep(sweep, "No HITRAN data — run scripts/fetch-hitran.ps1 -Molecule all.");
+        _methane.SetSweep(sweep, "No HITRAN data — use Download HITRAN data in the Start menu, or run scripts/fetch-hitran.ps1 -Molecule all.");
         _saveChartButton.Enabled = _sweeps.Length > 0 || sweep is not null;
         _statusLabel.Text = sweep is null ? Summary() : MethaneSummary(sweep);
     }
@@ -597,7 +597,7 @@ public sealed class MainForm : Form
         }
 
         _absorption.SetTraces(traces ?? Array.Empty<AbsorptionTrace>(), cutoff,
-            "No HITRAN data — run scripts/fetch-hitran.ps1 -Molecule all.");
+            "No HITRAN data — use Download HITRAN data in the Start menu, or run scripts/fetch-hitran.ps1 -Molecule all.");
         _saveChartButton.Enabled = _sweeps.Length > 0 || traces is not null;
         _statusLabel.Text = traces is null ? Summary() : AbsorptionSummary(traces, cutoff);
     }
