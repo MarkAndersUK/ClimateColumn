@@ -11,6 +11,14 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
 
+  <!-- Native AOT: `dotnet publish src/ClimateColumn.Cli -c Release -r win-x64` gives a single
+       native climatecolumn.exe. Only set when a runtime identifier is given, because PublishAot
+       otherwise makes even a plain restore fetch the runtime and ILCompiler packs, which the
+       offline CI job (no package sources) cannot do. -->
+  <PropertyGroup Condition="'$(RuntimeIdentifier)' != ''">
+    <PublishAot>true</PublishAot>
+  </PropertyGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\ClimateColumn.Core\ClimateColumn.Core.csproj" />
   </ItemGroup>
