@@ -76,8 +76,13 @@ public static class Reporting
         sb.AppendLine($"  convection                : {o.Convection}");
         sb.AppendLine($"  diffusivity factor D      : {o.Diffusivity:F3}" +
                       (IsKoenigsbergerDiffusivity(o) ? "  (Koenigsberger-consistent)" : "  (NOT Koenigsberger-consistent)"));
-        sb.AppendLine($"  absorber loading (tau@D=2): {o.TotalOpticalDepth * o.OpticalDepthScale:F4}");
-        sb.AppendLine($"  column optical depth      : {result.Column.TotalOpticalDepth():F4}");
+        // Both describe the single grey absorber. A band set carries its own optical depths,
+        // listed per band below, and TotalOpticalDepth is then an unused leftover.
+        if (!o.HasBands)
+        {
+            sb.AppendLine($"  absorber loading (tau@D=2): {o.TotalOpticalDepth * o.OpticalDepthScale:F4}");
+            sb.AppendLine($"  column optical depth      : {result.Column.TotalOpticalDepth():F4}");
+        }
         sb.AppendLine($"  solar constant / albedo   : {o.SolarConstant:F1} W/m2 / {o.EffectiveAlbedo:F3}" +
                       (o.HasCloud ? $"  (clear {o.ClearSkyAlbedo:F3}, cloudy {o.CloudAlbedo:F3})" : ""));
         if (o.HasCloud)
@@ -101,7 +106,9 @@ public static class Reporting
                           $"(x{o.MethaneConcentrationRatio:F3})");
         if (Math.Abs(o.Co2Concentration - o.Co2ReferenceConcentration) > 1e-9)
             sb.AppendLine($"  CO2                       : {o.Co2Concentration:F1} ppm vs {o.Co2ReferenceConcentration:F1} ppm reference  " +
-                          $"(dry tau {o.TotalOpticalDepth * o.OpticalDepthScale:F4} -> {o.EffectiveDryOpticalDepth:F4})");
+                          (o.HasBands
+                              ? $"(x{o.Co2ConcentrationRatio:F3}, through each band's CO2 share)"
+                              : $"(dry tau {o.TotalOpticalDepth * o.OpticalDepthScale:F4} -> {o.EffectiveDryOpticalDepth:F4})"));
         if (o.HasWindow)
         {
             sb.AppendLine($"  spectral window           : {o.WindowShortWavelength * 1e6:F1} - " +
@@ -151,8 +158,19 @@ public static class Reporting
             sb.AppendLine($"  ozone-layer solar heating : {o.OzoneFraction:F2} of atmospheric SW at " +
                           $"{o.OzoneLayerAltitude / 1000.0:F1} km (H = {o.OzoneLayerWidth / 1000.0:F1} km)");
         if (o.WaterVapourOpticalDepth > 0)
-            sb.AppendLine($"  water vapour tau          : {result.Column.CurrentWaterVapourOpticalDepth():F4} now  " +
-                          $"({o.WaterVapourOpticalDepth:F4} at {o.WaterVapourReferenceTemperature:F2} K, feedback on)");
+        {
+            string feedback = o.WaterVapourFeedback ? "feedback on" : "feedback off";
+
+            // With bands the vapour is already inside each band at its reference amount, and
+            // WaterVapourOpticalDepth is only the denominator of the Clausius-Clapeyron scale
+            // applied to it - so the meaningful figure is that scale, not an optical depth.
+            if (o.HasBands)
+                sb.AppendLine($"  water vapour              : x{result.Column.CurrentWaterVapourOpticalDepth() / o.WaterVapourOpticalDepth:F4} " +
+                              $"of its amount at {o.WaterVapourReferenceTemperature:F2} K  (in the bands, {feedback})");
+            else
+                sb.AppendLine($"  water vapour tau          : {result.Column.CurrentWaterVapourOpticalDepth():F4} now  " +
+                              $"({o.WaterVapourOpticalDepth:F4} at {o.WaterVapourReferenceTemperature:F2} K, {feedback})");
+        }
 
         if (o.HasWindow)
         {
