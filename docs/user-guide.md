@@ -132,7 +132,9 @@ error, and the charts app shows "No HITRAN data".
 `installer\build-installer.ps1` builds a Windows setup program,
 `artifacts\installer\ClimateColumn-<version>-setup.exe`, with both programs compiled to machine
 code. Neither needs .NET installed. It needs Inno Setup 6 (`winget install JRSoftware.InnoSetup`)
-and, for the Native AOT step, the Visual Studio C++ build tools.
+and, for the Native AOT step, the Visual Studio C++ build tools. It bundles the HITRAN line
+lists from `data\`, so fetch them first ([2.4](#24-hitran-data)); the script stops if any is
+missing.
 
 ```powershell
 .\installer\build-installer.ps1 -Version 1.0.0
@@ -147,23 +149,23 @@ equilibrium before it packages anything.
   `%LOCALAPPDATA%\Programs\ClimateColumn`. Its first page offers an all-users install instead.
 - Installs `climatecolumn.exe` (Native AOT) and `climatecolumn-charts.exe` (self-contained
   ReadyToRun).
-- **Downloads the HITRAN line data** from hitran.org into `data\` beside the programs, about
-  5 MB. The installer bundles none of it, because it's third-party data with its own terms.
-  This is a ticked option. If there's no internet, or hitran.org's daily limit is reached,
-  setup still finishes, and the **Download HITRAN data** shortcut tries again later.
+- **Installs the HITRAN line data**, the six lists the programs read (about 5 MB), into
+  `data\` beside the programs. Setup needs no internet. The **Download HITRAN data** shortcut
+  refreshes them from hitran.org. HITRAN is third-party data with its own terms and citation
+  requirement, so check hitran.org's terms before distributing the installer publicly.
 - Adds Start menu shortcuts: **ClimateColumn Charts**, **ClimateColumn command line** (a
   terminal in the install folder, showing `--help`), **Download HITRAN data**, and the
   uninstaller.
 - Optionally adds the install folder to PATH, so `climatecolumn` runs from any terminal, and a
   desktop shortcut.
 
-**Uninstalling**, from Settings ▸ Apps or the Start menu, removes the programs, the downloaded
+**Uninstalling**, from Settings ▸ Apps or the Start menu, removes the programs, the line
 data, the shortcuts and the PATH entry.
 
 For a scripted install, setup takes Inno Setup's usual switches, for example:
 
 ```powershell
-.\ClimateColumn-1.0.0-setup.exe /VERYSILENT /CURRENTUSER /TASKS="hitran,addtopath"
+.\ClimateColumn-1.0.0-setup.exe /VERYSILENT /CURRENTUSER /TASKS="addtopath"
 ```
 
 ---
