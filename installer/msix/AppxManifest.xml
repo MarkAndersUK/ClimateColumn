@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  MSIX manifest for ClimateColumn, filled in and packaged by installer\build-msix.ps1: $VERSION$
+  and $PUBLISHER$ are replaced there. The publisher must equal the subject of the certificate the
+  package is signed with, or Windows refuses to install it.
+
+  Two applications share one package:
+    Charts - the charts app, in the Start menu, and runnable as climatecolumn-charts from any
+             terminal (for its PNG export).
+    Cli    - the command-line model, with no Start menu entry, runnable as climatecolumn from any
+             terminal. An app execution alias is how a packaged program gets onto the command
+             line: the package folder itself is never on PATH.
+
+  Both are full-trust desktop programs (runFullTrust). The six HITRAN line lists sit in data\
+  beside the exes, where HitranLineList.Locate looks; the package folder is read-only, which is
+  fine because they are only read. Refreshing them from hitran.org means installing a new
+  package, so this package has no "Download HITRAN data" shortcut.
+-->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
+  xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap uap3 desktop rescap">
+
+  <Identity Name="MarkAnders.ClimateColumn" Publisher="$PUBLISHER$" Version="$VERSION$" ProcessorArchitecture="x64" />
+
+  <Properties>
+    <DisplayName>ClimateColumn</DisplayName>
+    <PublisherDisplayName>Mark Anders</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+    <Description>A one-dimensional radiative-convective climate model, with a charts app.</Description>
+  </Properties>
+
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+
+  <Resources>
+    <Resource Language="en-gb" />
+  </Resources>
+
+  <Applications>
+    <Application Id="Charts" Executable="climatecolumn-charts.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements
+        DisplayName="ClimateColumn Charts"
+        Description="Charts of the ClimateColumn model: CO2 and methane responses, and absorption bands."
+        BackgroundColor="transparent"
+        Square150x150Logo="Assets\Square150x150Logo.png"
+        Square44x44Logo="Assets\Square44x44Logo.png" />
+      <Extensions>
+        <uap3:Extension Category="windows.appExecutionAlias" Executable="climatecolumn-charts.exe" EntryPoint="Windows.FullTrustApplication">
+          <uap3:AppExecutionAlias>
+            <desktop:ExecutionAlias Alias="climatecolumn-charts.exe" />
+          </uap3:AppExecutionAlias>
+        </uap3:Extension>
+      </Extensions>
+    </Application>
+
+    <Application Id="Cli" Executable="climatecolumn.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements
+        DisplayName="ClimateColumn command line"
+        Description="The ClimateColumn model on the command line."
+        BackgroundColor="transparent"
+        Square150x150Logo="Assets\Square150x150Logo.png"
+        Square44x44Logo="Assets\Square44x44Logo.png"
+        AppListEntry="none" />
+      <Extensions>
+        <uap3:Extension Category="windows.appExecutionAlias" Executable="climatecolumn.exe" EntryPoint="Windows.FullTrustApplication">
+          <uap3:AppExecutionAlias>
+            <desktop:ExecutionAlias Alias="climatecolumn.exe" />
+          </uap3:AppExecutionAlias>
+        </uap3:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+  </Capabilities>
+</Package>
