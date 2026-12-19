@@ -168,6 +168,40 @@ For a scripted install, setup takes Inno Setup's usual switches, for example:
 .\ClimateColumn-1.0.0-setup.exe /VERYSILENT /CURRENTUSER /TASKS="addtopath"
 ```
 
+### 2.6 The MSIX package
+
+`installer\build-msix.ps1` packages the same two programs and the same six line lists as an
+MSIX, `artifacts\msix\ClimateColumn-<version>-x64.msix`. MSIX is Windows' modern package
+format, the one the Microsoft Store uses. It needs the Windows SDK for `makeappx` and
+`signtool`, as well as the tools the setup.exe build needs.
+
+```powershell
+.\installer\build-msix.ps1 -Version 1.0.0
+```
+
+**Signing.** Windows installs an MSIX only if it's signed by a certificate the PC trusts, and
+only if the package's publisher matches that certificate's subject. By default the script signs
+with a code-signing certificate in your certificate store whose subject is `CN=Mark Anders`.
+Pass `-Publisher` or `-CertificateThumbprint` to use another. A self-signed certificate works
+only on PCs that trust it. For anyone else's PC, sign with a certificate from a public
+authority, or build with `-Unsigned` and submit the package to the Microsoft Store, which signs
+it.
+
+**Installing it:** double-click the .msix, or run `Add-AppxPackage` on it. Then:
+
+- **ClimateColumn Charts** is in the Start menu.
+- `climatecolumn` and `climatecolumn-charts` run from any terminal, through app execution
+  aliases. There's no PATH entry to add.
+- The line lists are installed with the programs. Unlike setup.exe, the package has no
+  **Download HITRAN data** shortcut: the package folder is read-only, so new data means a new
+  package.
+
+**Uninstalling**, from Settings ▸ Apps or with `Remove-AppxPackage`, removes everything,
+aliases included.
+
+**Which to use:** setup.exe installs on any PC, with no certificate involved. The MSIX installs
+and uninstalls more cleanly, and is what the Store takes, but needs a trusted signature.
+
 ---
 
 ## 3. The command-line model
